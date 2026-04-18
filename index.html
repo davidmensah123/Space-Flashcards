@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KS3 Space - Interactive Flashcards</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #020617;
+            color: #f1f5f9;
+            font-size: 14pt;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+            background-image: radial-gradient(circle at 50% 50%, #1e1b4b 0%, #020617 100%);
+        }
+
+        .flashcard-container {
+            perspective: 1000px;
+            width: 100%;
+            max-width: 500px;
+            height: 350px;
+            cursor: pointer;
+        }
+
+        .flashcard-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border-radius: 2rem;
+        }
+
+        .flashcard-container.is-flipped .flashcard-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            border-radius: 2rem;
+            border: 2px solid #312e81;
+        }
+
+        .card-front {
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .card-back {
+            background-color: #312e81;
+            color: white;
+            transform: rotateY(180deg);
+        }
+
+        .btn-nav {
+            background-color: #4338ca;
+            color: white;
+            padding: 0.8rem 1.5rem;
+            border-radius: 9999px;
+            font-weight: 700;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-nav:hover {
+            background-color: #4f46e5;
+            transform: scale(1.05);
+        }
+
+        .btn-nav:disabled {
+            background-color: #1e1b4b;
+            color: #475569;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background-color: #1e1b4b;
+            border-radius: 4px;
+            overflow: hidden;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 2rem;
+            border: 1px solid #312e81;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background-color: #6366f1;
+            transition: width 0.3s ease;
+        }
+
+        /* Twinkling stars background effect */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            background: transparent url('https://s3-us-west-2.amazonaws.com/s.cdpn.io/1231630/stars.png') repeat top center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="stars"></div>
+
+    <header class="text-center mb-8">
+        <h1 class="text-4xl font-extrabold text-indigo-300 uppercase tracking-tighter">Space Flashcards</h1>
+        <p class="text-indigo-400 font-bold uppercase tracking-widest text-sm mt-2">KS3 Science Mastery</p>
+    </header>
+
+    <div class="progress-bar">
+        <div id="progress" class="progress-fill" style="width: 5%"></div>
+    </div>
+
+    <p class="mb-4 text-sm font-bold text-indigo-300">Card <span id="current-index">1</span> of 20</p>
+
+    <div class="flashcard-container" id="card-container" onclick="toggleFlip()">
+        <div class="flashcard-inner">
+            <div class="card-face card-front">
+                <p id="topic-label" class="text-[10pt] uppercase tracking-widest text-indigo-500 font-bold mb-4"></p>
+                <h2 id="card-keyword" class="text-3xl font-bold leading-tight"></h2>
+                <p class="mt-6 text-xs text-indigo-400 animate-pulse">Click to see definition</p>
+            </div>
+            <div class="card-face card-back">
+                <p id="card-definition" class="text-lg leading-relaxed font-medium"></p>
+                <p class="mt-6 text-xs text-indigo-200 opacity-50">Click to flip back</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex gap-4 mt-10">
+        <button onclick="prevCard()" id="btn-prev" class="btn-nav">Previous</button>
+        <button onclick="shuffleCards()" class="btn-nav !bg-indigo-950 !text-indigo-200 border border-indigo-500">Shuffle</button>
+        <button onclick="nextCard()" id="btn-next" class="btn-nav">Next</button>
+    </div>
+
+    <div class="mt-12 max-w-2xl text-center space-y-4">
+        <div class="p-4 bg-indigo-950/30 rounded-2xl border border-indigo-500/30 text-sm italic text-indigo-200">
+            "Gravity is the force that keeps planets in orbit around stars and moons in orbit around planets."
+        </div>
+    </div>
+
+    <script>
+        const cards = [
+            { topic: "Gravity", keyword: "Gravity", definition: "A non-contact force that pulls objects toward each other." },
+            { topic: "Gravity", keyword: "Weight", definition: "The force of gravity acting on an object's mass, measured in Newtons (N)." },
+            { topic: "Gravity", keyword: "Mass", definition: "The amount of matter in an object, measured in kilograms (kg). It stays the same everywhere." },
+            { topic: "Night Sky", keyword: "Star", definition: "A giant ball of hot gas that emits its own light and heat through nuclear fusion." },
+            { topic: "Night Sky", keyword: "Planet", definition: "A large object that orbits a star, is spherical, and has cleared its own orbit." },
+            { topic: "Night Sky", keyword: "Galaxy", definition: "A massive collection of billions of stars, planets, gas, and dust held together by gravity." },
+            { topic: "Night Sky", keyword: "Universe", definition: "All of space and everything in it, including all matter and energy." },
+            { topic: "Night Sky", keyword: "Constellation", definition: "A pattern of stars in the night sky as seen from Earth." },
+            { topic: "The Earth", keyword: "Rotation", definition: "The spinning of the Earth on its axis. One rotation takes 24 hours (one day)." },
+            { topic: "The Earth", keyword: "Orbit", definition: "The path taken by one object around another. The Earth's orbit around the Sun takes 365.25 days." },
+            { topic: "The Earth", keyword: "Axis", definition: "An imaginary line through the center of the Earth. It is tilted at 23.5 degrees." },
+            { topic: "The Earth", keyword: "Seasons", definition: "Changes in weather and day length caused by the tilt of the Earth's axis as it orbits the Sun." },
+            { topic: "The Moon", keyword: "Natural Satellite", definition: "A natural object that orbits a planet, such as the Moon." },
+            { topic: "The Moon", keyword: "Lunar Cycle", definition: "The 29.5-day period it takes for the Moon to go through all its phases." },
+            { topic: "The Moon", keyword: "Phases of the Moon", definition: "The different shapes of the Moon's appearance caused by our changing view of its sunlit side." },
+            { topic: "Eclipses", keyword: "Solar Eclipse", definition: "Occurs when the Moon passes between the Sun and Earth, blocking the Sun's light." },
+            { topic: "Eclipses", keyword: "Lunar Eclipse", definition: "Occurs when the Earth passes between the Sun and the Moon, casting its shadow on the Moon." },
+            { topic: "Eclipses", keyword: "Umbra", definition: "The darkest, central part of a shadow where the light source is completely blocked." },
+            { topic: "Eclipses", keyword: "Penumbra", definition: "The lighter, outer part of a shadow where the light source is only partially blocked." },
+            { topic: "Solar System", keyword: "Asteroid", definition: "A small rocky object that orbits the Sun, mostly found in the belt between Mars and Jupiter." }
+        ];
+
+        let currentIndex = 0;
+        let isFlipped = false;
+        let activeCards = [...cards];
+
+        function updateUI() {
+            const card = activeCards[currentIndex];
+            const container = document.getElementById('card-container');
+            
+            container.classList.remove('is-flipped');
+            isFlipped = false;
+
+            setTimeout(() => {
+                document.getElementById('topic-label').innerText = card.topic;
+                document.getElementById('card-keyword').innerText = card.keyword;
+                document.getElementById('card-definition').innerText = card.definition;
+                document.getElementById('current-index').innerText = currentIndex + 1;
+                
+                const progress = ((currentIndex + 1) / activeCards.length) * 100;
+                document.getElementById('progress').style.width = progress + '%';
+
+                document.getElementById('btn-prev').disabled = currentIndex === 0;
+                document.getElementById('btn-next').disabled = currentIndex === activeCards.length - 1;
+            }, 0);
+        }
+
+        function toggleFlip() {
+            const container = document.getElementById('card-container');
+            isFlipped = !isFlipped;
+            if (isFlipped) {
+                container.classList.add('is-flipped');
+            } else {
+                container.classList.remove('is-flipped');
+            }
+        }
+
+        function nextCard() {
+            if (currentIndex < activeCards.length - 1) {
+                currentIndex++;
+                updateUI();
+            }
+        }
+
+        function prevCard() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                updateUI();
+            }
+        }
+
+        function shuffleCards() {
+            currentIndex = 0;
+            activeCards.sort(() => Math.random() - 0.5);
+            updateUI();
+        }
+
+        window.onload = updateUI;
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') toggleFlip();
+            if (e.key === 'ArrowRight') nextCard();
+            if (e.key === 'ArrowLeft') prevCard();
+        });
+    </script>
+</body>
+</html>
